@@ -16,9 +16,10 @@ logo/ y favicon.png    Marca, copiada de signature-site/public/brand
 
 ## Referencia API
 
-La pestaña **Referencia API** no tiene archivos aquí: Mintlify lee en cada despliegue el contrato que publica el backend en `https://<api-producción>/api/v1/integration/docs-json`. Ese contrato sólo contiene las rutas `/api/v1/integration/...`, así que un endpoint nuevo aparece al redesplegar este sitio, sin cambios en este repositorio.
+La pestaña **Referencia API** no tiene archivos aquí: Mintlify lee en cada despliegue el contrato que publica el backend de **staging** en `https://signature.api.staging.data-lo.online/api/v1/integration/docs-json`. Ese contrato sólo contiene las rutas `/api/v1/integration/...`, así que un endpoint nuevo aparece al redesplegar este sitio, sin cambios en este repositorio.
 
-- La URL está en `navigation.tabs[1].openapi` de `docs.json`. Mientras no se defina el host de producción apunta a `https://api.firmalo.example`, que no existe: el build falla hasta reemplazarla.
+- La URL está en `navigation.tabs[1].openapi` de `docs.json`.
+- El backend sólo publica ese contrato con `ENABLE_INTEGRATION_SWAGGER=true`. Staging la tiene; producción no, así que la URL no puede apuntar a producción: ahí responde 404 y el build de Mintlify falla.
 - Mintlify sólo acepta URLs `https://` en producción.
 - El playground está desactivado (`api.playground.display: "none"`): la referencia es de consulta.
 - El contrato no declara `servers`, así que la referencia muestra las rutas sin host.
