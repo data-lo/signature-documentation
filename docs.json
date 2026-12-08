@@ -31,7 +31,7 @@
           "authentication",
           {
             "group": "Conceptos",
-            "pages": ["idempotency", "errors"]
+            "pages": ["document-statuses", "idempotency", "errors"]
           },
           "webhooks"
         ]

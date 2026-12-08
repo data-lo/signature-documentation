@@ -1,0 +1,58 @@
+---
+title: "Estados del documento"
+description: "Qué significa cada estado, cómo avanza un documento creado por la API y cómo migrar si esperabas SIGNED."
+---
+
+Cada documento tiene un **estado general** (`status`) que dice en qué etapa está. Es el mismo para todos sus participantes: no dice si un firmante en particular ya firmó; eso lo dice el `status` de cada participante.
+
+## Estados
+
+| `status` | Significado |
+| --- | --- |
+| `CREATED` | El documento se creó y el proceso todavía no avanza. |
+| `PENDING_APPROVAL` | Espera la decisión de un aprobador. |
+| `PENDING_SIGNATURE` | El proceso de firma está abierto y falta al menos una firma. |
+| `CERTIFICATION_PENDING` | Firmaron todos y la certificación se está procesando o espera un reintento automático. |
+| `CERTIFICATION_FAILED` | Firmaron todos, pero la certificación se detuvo y requiere atención. |
+| `COMPLETED` | Firmaron todos y la certificación terminó, cuando corresponde. Es el estado final exitoso. |
+| `REJECTED` | Un firmante o aprobador rechazó el documento. |
+| `EXPIRED` | El documento venció antes de completar el proceso. |
+| `CANCELLATION_PENDING` | Se solicitó la cancelación y falta confirmarla. |
+| `CANCELLED` | Se confirmó la cancelación. |
+
+Las respuestas de documentos incluyen además `allSigned`: vale `true` en `CERTIFICATION_PENDING`, `CERTIFICATION_FAILED` y `COMPLETED`, es decir, cuando ya firmaron todos.
+
+## Cómo avanza un documento creado por la API
+
+```mermaid
+flowchart LR
+  A[PENDING_SIGNATURE] -->|última firma, requiere certificación| B[CERTIFICATION_PENDING]
+  A -->|última firma, no requiere certificación| D[COMPLETED]
+  B -->|certificación terminada| D
+  B -->|reintento automático| B
+  B -->|certificación detenida| C[CERTIFICATION_FAILED]
+  C -->|se reanuda| B
+```
+
+1. `POST /api/v1/integration/documents` responde con el documento en `PENDING_SIGNATURE`. La API de integración no admite aprobación previa (`requiresApproval: true` responde `400 APPROVAL_NOT_SUPPORTED`), así que sus documentos nunca pasan por `PENDING_APPROVAL`. Los documentos creados desde la plataforma con aprobación sí aparecen en ese estado en los listados.
+2. Mientras falte una firma, el documento sigue en `PENDING_SIGNATURE`.
+3. Con la última firma:
+   - Los documentos con firma simple o avanzada (e.firma) requieren certificación NOM-151 y pasan a `CERTIFICATION_PENDING`.
+   - Los documentos que no la requieren (por ejemplo, con firma biométrica) pasan directamente a `COMPLETED`.
+4. La certificación corre en segundo plano. Si termina, el documento pasa a `COMPLETED`. Si falla por una causa temporal, se reintenta sola y el documento sigue en `CERTIFICATION_PENDING`. Si se detiene y requiere revisión, pasa a `CERTIFICATION_FAILED`; cuando se reanuda, vuelve a `CERTIFICATION_PENDING` y termina según el resultado.
+
+<Note>
+El documento firmado está disponible desde la última firma, también en `CERTIFICATION_PENDING` y `CERTIFICATION_FAILED`. Lo que falta en esos estados es la constancia de conservación.
+</Note>
+
+## Si tu integración esperaba `SIGNED`
+
+`SIGNED` dejó de existir: ahora se reparte en `CERTIFICATION_PENDING`, `CERTIFICATION_FAILED` y `COMPLETED`.
+
+| Dónde | Qué cambia | Qué hacer |
+| --- | --- | --- |
+| Respuestas (`status`) | Ya no se devuelve `SIGNED`. | Si preguntabas `status === "SIGNED"` para saber si firmaron todos, usa `allSigned`. Si necesitas el documento terminado, con su constancia, espera `COMPLETED`. |
+| Filtro `statuses` | `?statuses=SIGNED` se sigue aceptando y devuelve los tres estados con todas las firmas. | Está obsoleto: cámbialo por los estados que te interesan, por ejemplo `?statuses=COMPLETED`. |
+| Webhooks | `data.document.status` de `document.signed` es `CERTIFICATION_PENDING` o `COMPLETED`. | No dependas de `SIGNED`. El avance posterior de la certificación no genera evento: consúltalo con `GET /api/v1/integration/documents`. |
+
+Los documentos que ya estaban firmados se reclasificaron según su certificación real, y se pueden consultar como siempre. Los que no tienen evidencia suficiente para saber si se certificaron aparecen en `CERTIFICATION_FAILED`.

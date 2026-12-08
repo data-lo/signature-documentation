@@ -82,7 +82,11 @@ Todos los eventos comparten la misma forma:
 | `occurredAt` | Momento del hecho, en ISO 8601 UTC. No es la hora del envío. |
 | `data` | Depende de `type`. |
 
-`data.document.status` es el estado del documento justo después del hecho: `PENDING_SIGNATURE`, `SIGNED`, `REJECTED` o `CANCELLED`. El `id` del participante es el mismo que devuelve la API de integración.
+`data.document.status` es el estado del documento justo después del hecho: `PENDING_SIGNATURE`, `CERTIFICATION_PENDING`, `COMPLETED`, `REJECTED` o `CANCELLED`. Con la última firma es `CERTIFICATION_PENDING` si el documento requiere certificación o `COMPLETED` si no la requiere. El `id` del participante es el mismo que devuelve la API de integración.
+
+<Note>
+El avance de la certificación después de la última firma (`COMPLETED` o `CERTIFICATION_FAILED`) no genera un evento. Consúltalo con `GET /api/v1/integration/documents`. Ningún evento envía `SIGNED`; consulta [Estados del documento](/document-statuses).
+</Note>
 
 <CodeGroup>
 
@@ -116,7 +120,7 @@ Todos los eventos comparten la misma forma:
   "data": {
     "document": {
       "id": "8f25e9d5-8998-4ec5-9a0e-1421ad48f743",
-      "status": "SIGNED"
+      "status": "CERTIFICATION_PENDING"
     }
   }
 }
